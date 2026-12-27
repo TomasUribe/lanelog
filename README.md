@@ -49,7 +49,7 @@ get around that check.
 | Receiving a file sent in several pieces, the way swims are sent | Works |
 | Asking for new swims | Works, but none was waiting |
 | Copying an actual swim | Not yet confirmed, only against simulated goggles |
-| Sending a workout | Not yet confirmed, only against simulated goggles |
+| Sending a workout | The goggles accept it. Not yet confirmed that it shows on the display |
 | Bluetooth from the Android app | Not yet confirmed |
 
 **Copying swims**

@@ -56,7 +56,8 @@ Commands 5 (settings), 37 (saved workouts), 38 (plan) and 39 (imported workouts)
 file, in the same way as a swim. The receiver answers *file received*. These only read.
 
 ## Sending a file to the goggles
-Seen in the recording. LaneLog's version has only been tried as far as the README says.
+Seen in the recording. Real goggles answered *file received* to a workout and an up-next file from LaneLog.
+Whether the display then offers the workout is not confirmed.
 1. Write *file start* with chunk size 231, the file size and type 8. The goggles answer *ready to receive*.
 2. Write the chunks as data kind 9. Here they are numbered from 0, and 0 is left out.
 3. Write *file done*. The goggles may ask for a chunk with *send chunk again*, and end with
