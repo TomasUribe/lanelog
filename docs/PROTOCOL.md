@@ -57,7 +57,7 @@ file, in the same way as a swim. The receiver answers *file received*. These onl
 
 ## Sending a file to the goggles
 Seen in the recording. Real goggles answered *file received* to a workout and an up-next file from LaneLog.
-Whether the display then offers the workout is not confirmed.
+On goggles without FORM Premium the saved workouts screen then asks to upgrade. With Premium it is untested.
 1. Write *file start* with chunk size 231, the file size and type 8. The goggles answer *ready to receive*.
 2. Write the chunks as data kind 9. Here they are numbered from 0, and 0 is left out.
 3. Write *file done*. The goggles may ask for a chunk with *send chunk again*, and end with

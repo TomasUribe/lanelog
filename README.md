@@ -34,7 +34,7 @@ LaneLog covers much of the same ground, but it is **not** a full replacement.
 | Workout library, builder, training plans | Yes, LaneLog's own |
 | Guided workout on the phone at the poolside | Yes |
 | Copy swims from the goggles | Experimental, see below |
-| Workouts on the goggles display | Experimental: LaneLog can send one, the goggles decide whether to show it |
+| Workouts on the goggles display | Not without FORM Premium: LaneLog can send one, but the goggles ask to upgrade. Untested with Premium |
 | Live coaching, head position and straight-line guidance in the goggles | No. That runs inside the goggles |
 | FORM's own workouts, plans, scores and videos | No. Those belong to FORM |
 | Sync with Strava, Apple Health and others | No. You can share the FIT file instead |
@@ -49,7 +49,7 @@ get around that check.
 | Receiving a file sent in several pieces, the way swims are sent | Works |
 | Asking for new swims | Works, but none was waiting |
 | Copying an actual swim | Not yet confirmed, only against simulated goggles |
-| Sending a workout | The goggles accept it. Not yet confirmed that it shows on the display |
+| Sending a workout | The goggles accept the file, but without FORM Premium their saved workouts screen asks to upgrade |
 | Bluetooth from the Android app | Not yet confirmed |
 
 **Copying swims**
