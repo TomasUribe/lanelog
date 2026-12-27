@@ -1,0 +1,13 @@
+/target
+/data
+# never commit anyone's recordings, keys, swims or FORM's app
+*.jsonl
+*.log
+*.fit
+*.zip
+*.apk
+*.sqlite*
+*.p12
+*.jks
+*.keystore
+/.claude
