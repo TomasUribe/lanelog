@@ -365,6 +365,7 @@ async function gogglesPage(main){
       el("label",{class:"c"},sensor,"Also copy raw sensor files, if there are any"),el("label",{class:"c"},confirmBox,el("span",{},"Tell the goggles the swims arrived",el("span",{class:"sub",style:"display:block"},"They may then delete them, and the FORM app will never get them. Leave this off if you use both."))),
       el("div",{class:"row",style:"margin-top:14px"},el("button",{class:"p",disabled:busy||!D.has_key?"":null,onclick:e=>post("sync",{confirm:confirmBox.checked,sensor:sensor.checked})(e)},"Copy swims"),el("button",{disabled:busy?"":null,onclick:post("check")},"Test connection")),
       el("div",{id:"gstate",role:"status",style:"margin-top:14px"},...state)),
+    card("Your own screens","Choose what the goggles show while you swim, turn and rest, and name each screen.",el("div",{style:"margin-top:14px"},el("button",{onclick:()=>go("#/menu")},"Design screens"))),
     window.engine?card("Pairing","If this phone already works with the FORM app, there is nothing to do. Otherwise Android asks you to compare a code the first time you copy."):card("Pair this computer","Needed once. Keep the goggles on and close: they show a code to compare. They may forget your phone. If that happens, pair it again in the FORM app.",el("div",{style:"margin-top:14px"},el("button",{disabled:busy?"":null,onclick:e=>{if(confirm("Pair with the goggles? Your phone may need to be paired again."))post("pair")(e)}},"Pair"))),
     card("Goggles key",D.has_key?"Saved. You only need this again if you change your FORM account.":"The goggles ask for a short key that belongs to you. The easy way: on a computer that already has it, save a backup in LaneLog's Settings and add that file here. Otherwise LaneLog can find it in a Bluetooth recording of your own phone syncing (Android: Bluetooth HCI snoop log, then a bug report).",
       el("div",{class:"row",style:"margin-top:14px"},rec,el("button",{onclick:()=>rec.click()},"Find it in a recording"),keyText,el("button",{onclick:saveKey(()=>({body:keyText.value,headers:{"Content-Type":"text/plain"}}))},"Save key")))));
@@ -372,6 +373,51 @@ async function gogglesPage(main){
   if(busy)poll=setTimeout(async()=>{await gogglesPage(main);},700);
   else if(gogglesPage.was)load();
   gogglesPage.was=busy;
+}
+
+/* the owner's own screens for the goggles */
+const KIND={pool:"Pool",open:"Open water",watch:"With GPS watch",spa:"Swim spa"},PLACE={pool:1,open:2,watch:4,spa:8};
+const PARTS={swim:["While swimming","Hidden while you swim"],turn:["At each turn","Hidden at turns"],rest:["While resting","Hidden while you rest"]};
+async function menuPage(main){
+  const v=await api("screens");if(location.hash!=="#/menu")return;
+  const M=v.menu,by=Object.fromEntries(v.metrics.map(m=>[m.key,m])),box=el("div",{class:"stack"});let kind="pool",open=0,dirty=false;
+  clearInterval(menuPage.timer);
+  const touch=()=>{dirty=true;state.textContent="Not saved yet"},state=el("span",{class:"sub",role:"status"});
+  const save=async()=>{await api("screens",{method:"PUT",json:M});dirty=false;state.textContent="Saved"};
+  /* the choices that make sense for this kind of swim and moment */
+  const choose=(value,part,label,empty,set)=>{const groups={};for(const m of v.metrics)if(m.places&PLACE[kind]&&(!(m.places&16)||part==="rest"))(groups[m.group]??=[]).push(m);
+    return el("select",{"aria-label":label,onchange:e=>{set(e.target.value);touch();draw()}},el("option",{value:""},empty),...Object.entries(groups).map(([g,a])=>el("optgroup",{label:g},...a.map(m=>el("option",{value:m.key,selected:m.key===value?"":null},m.label)))))};
+  /* a rough picture; the goggles choose their own letters and layout */
+  const lens=(p,part)=>{const turns=p.bottom.map(k=>by[k]),low=el("span",{},turns[0]?.example||"");low.dataset.turns=JSON.stringify(turns.map(t=>t.example));low.dataset.sec=p.seconds;
+    return el("div",{class:"lens"+(p.shown?"":" dark"),role:"img","aria-label":p.shown?"Preview: "+[...p.top,...p.bottom].map(k=>by[k].label).join(", "):PARTS[part][1]},...(p.shown?[el("b",{},by[p.top[0]]?.example||""),low]:[]))};
+  const partCard=(s,part)=>{const p=s[part];if(!p)return "";
+    const secs=el("select",{"aria-label":part==="turn"?"Seconds on screen":"Seconds per number",onchange:e=>{p.seconds=+e.target.value;touch();draw()}},...options(Object.fromEntries([1,2,3,4,5,6,7,8,9,10].map(n=>[n,n+" s"])),String(p.seconds)));
+    return el("div",{class:"part"},el("div",{class:"parthead"},el("b",{},PARTS[part][0]),el("label",{class:"c"},el("input",{type:"checkbox",checked:p.shown?"":null,onchange:e=>{p.shown=e.target.checked;touch();draw()}}),"Show")),lens(p,part),
+      ...(p.shown?[field("Top",choose(p.top[0],part,"Top","Nothing",x=>p.top=x?[x]:[])),
+        field(p.bottom.length>1?"Bottom, taking turns":"Bottom",el("span",{class:"picks"},...[...p.bottom,...(p.bottom.length<3?[""]:[])].map((k,i)=>choose(k,part,"Bottom "+(i+1),k?"Remove":i?"Add another":"Nothing",x=>{x?p.bottom[i]=x:p.bottom.splice(i,1)})))),
+        ...(part==="turn"||p.bottom.length>1?[field(part==="turn"?"Seconds on screen":"Seconds per number",secs)]:[])]:[]))};
+  const move=(i,by)=>{const L=M[kind];[L[i],L[i+by]]=[L[i+by],L[i]];open=i+by;touch();draw()};
+  const entry=(s,i)=>{const L=M[kind],shown=open===i;
+    const head=el("button",{class:"entry","aria-expanded":String(shown),onclick:()=>{open=shown?-1:i;draw()}},el("i",{},i+1),el("b",{},s.name||"No name"),el("span",{},s.swim?.shown?[...s.swim.top,...s.swim.bottom].map(k=>by[k].label).join(", "):"Blank while swimming"));
+    if(!shown)return el("section",{class:"card screen"},head);
+    return el("section",{class:"card screen"},head,
+      field("Name on the goggles (10 letters or digits)",el("input",{value:s.name,maxlength:10,pattern:"[A-Za-z0-9 ]+",autocomplete:"off",oninput:e=>{const c=e.target.value.normalize("NFD").replace(/[^A-Za-z0-9 ]/g,"");if(c!==e.target.value)e.target.value=c;s.name=c;head.querySelector("b").textContent=c||"No name";touch()}})),
+      el("div",{class:"parts"},partCard(s,"swim"),partCard(s,"turn"),partCard(s,"rest")),
+      ...(s.rest?[el("label",{class:"c"},el("input",{type:"checkbox",checked:s.finish_time?"":null,onchange:e=>{s.finish_time=e.target.checked;touch()}}),"Show the finish time after each interval")]:[]),
+      el("label",{class:"c"},el("input",{type:"checkbox",checked:s.heart?"":null,onchange:e=>{s.heart=e.target.checked;touch()}}),"Always show heart rate, on goggles that measure it"),
+      el("div",{class:"row",style:"margin-top:14px"},el("button",{disabled:i?null:"",onclick:()=>move(i,-1)},"Move up"),el("button",{disabled:i<L.length-1?null:"",onclick:()=>move(i,1)},"Move down"),el("button",{disabled:L.length>1?null:"",onclick:()=>{if(confirm(`Remove "${s.name}"?`)){L.splice(i,1);open=-1;touch();draw()}}},"Remove")))};
+  const add=s=>{M[kind].push(structuredClone(s));open=M[kind].length-1;touch();draw()};
+  const draw=()=>{const L=M[kind],full=L.length>=v.most;
+    box.replaceChildren(el("div",{class:"row tabs",role:"group","aria-label":"Kind of swim"},...Object.entries(KIND).map(([k,l])=>el("button",{"aria-pressed":String(k===kind),onclick:()=>{kind=k;open=0;draw()}},l))),
+      ...L.map(entry),
+      full?el("p",{class:"sub"},`That is the most: ${v.most} screens for each kind of swim.`):el("section",{class:"card"},el("h2",{},"Add a screen"),el("div",{class:"row",style:"margin-top:10px"},...(kind==="pool"?v.ideas:v.standard[kind]).map(s=>el("button",{onclick:()=>add(s)},s.name)))))};
+  const send=act(async()=>{await save();if(!confirm("Replace the screens on your goggles with these? The next sync with the FORM app may put FORM's own back. Turn the goggles on first."))return;await api("goggles/screens",{method:"POST",json:{}});go("#/goggles")});
+  draw();
+  main.replaceChildren(el("div",{class:"top"},el("h1",{},"Goggles screens"),el("div",{class:"row"},state,el("button",{onclick:act(save)},"Save"),el("button",{class:"p",onclick:send},"Send to goggles"))),
+    el("p",{class:"sub",style:"margin-bottom:16px"},"These show during a swim, not in the goggles' start menu. The first one appears when you start; press the rear button for the next. The goggles draw everything, so they can only show these numbers and your names."),box,
+    el("div",{class:"row",style:"margin-top:16px"},el("button",{onclick:()=>{if(confirm("Start again with LaneLog's standard screens?")){Object.assign(M,structuredClone(v.standard));open=0;touch();draw()}}},"Start again")));
+  let n=0;menuPage.timer=setInterval(()=>{if(location.hash!=="#/menu"){clearInterval(menuPage.timer);if(dirty)save().then(()=>toast("Screens saved")).catch(e=>toast("Screens not saved: "+e.message));return}
+    n++;for(const e of document.querySelectorAll(".lens span")){const t=JSON.parse(e.dataset.turns);if(t.length>1)e.textContent=t[Math.floor(n/e.dataset.sec)%t.length]}},1000);
 }
 
 function settings(main){
@@ -387,10 +433,10 @@ function settings(main){
 const PAGES=[["","Today",today,"today"],["swims","Swims",list,"swims"],["train","Train",workouts,"train"],["progress","Progress",overview,"progress"],["goggles","Goggles",gogglesPage,"goggles"],["settings","Settings",settings,"settings"]];
 async function route(){
   const [,p="",id]=location.hash.split("/"),main=$("main");$("tip").hidden=true;clearTimeout(poll);stopPlay();
-  const tab=p==="swim"?"swims":p==="workout"||p==="play"?"train":p,page=PAGES.find(x=>x[0]===tab)||PAGES[0];
+  const tab=p==="swim"?"swims":p==="workout"||p==="play"?"train":p==="menu"?"goggles":p,page=PAGES.find(x=>x[0]===tab)||PAGES[0];
   $("nav").replaceChildren(...PAGES.map(([k,l,,i])=>el("a",{href:"#/"+k,class:k==="settings"?"gear":"","aria-label":l,"aria-current":k===page[0]?"page":null},icon(i),el("span",{},l))));
-  document.title=page[1]+" – LaneLog";
-  try{await(p==="swim"?detail(main,decodeURIComponent(id)):p==="workout"?editor(main,id):p==="play"?player(main,id):page[2](main))}catch(e){main.replaceChildren(el("div",{class:"empty err"},e.message))}
+  document.title=(p==="menu"?"Goggles screens":page[1])+" – LaneLog";
+  try{await(p==="swim"?detail(main,decodeURIComponent(id)):p==="workout"?editor(main,id):p==="play"?player(main,id):p==="menu"?menuPage(main):page[2](main))}catch(e){main.replaceChildren(el("div",{class:"empty err"},e.message))}
 }
 addEventListener("hashchange",()=>{route();scrollTo(0,0)});
 let width=innerWidth,resizing;addEventListener("resize",()=>{if(innerWidth!==width){width=innerWidth;clearTimeout(resizing);resizing=setTimeout(()=>{if(/progress|swim\//.test(location.hash))route()},150)}});

@@ -19,6 +19,7 @@ or file manager to install it. Then add your swims: `.fit` files, or the `.zip` 
   your own usual, and picks one thing to work on, with drills
 - **Workouts.** Library, editor, and multi-week plans for speed, distance, technique or a mix
 - **Poolside mode.** Runs a workout step by step with a big button, rest countdown, sound, vibration and voice
+- **Goggles screens.** Design your own list of screens for FORM goggles: names, and what shows while swimming, turning and resting
 - **Analysis.** Distance, pace, stroke rate, SWOLF, rest, heart rate and zones, open water routes
 - **Progress.** Records from 50 m to 2000 m, race time estimates, threshold pace, training load, weekly goal
 - Counts a swim once when goggles and a watch both recorded it
@@ -35,6 +36,7 @@ LaneLog covers much of the same ground, but it is **not** a full replacement.
 | Guided workout on the phone at the poolside | Yes |
 | Copy swims from the goggles | Experimental, see below |
 | Workouts on the goggles display | Not without FORM Premium: LaneLog can send one, but the goggles ask to upgrade. Untested with Premium |
+| Your own screens on the goggles | Yes, up to 5 for each kind of swim, with your names and the numbers the goggles know |
 | Live coaching, head position and straight-line guidance in the goggles | No. That runs inside the goggles |
 | FORM's own workouts, plans, scores and videos | No. Those belong to FORM |
 | Sync with Strava, Apple Health and others | No. You can share the FIT file instead |
@@ -50,6 +52,7 @@ get around that check.
 | Asking for new swims | Works, but none was waiting |
 | Copying an actual swim | Not yet confirmed, only against simulated goggles |
 | Sending a workout | The goggles accept the file, but without FORM Premium their saved workouts screen asks to upgrade |
+| Sending your own screens | Works: a new screen showed up on the display |
 | Bluetooth from the Android app | Not yet confirmed |
 
 **Copying swims**
@@ -62,6 +65,11 @@ get around that check.
    show the same code. The goggles may then forget your phone; pair it again in the FORM app.
 3. **Copy swims.** By default LaneLog does not tell the goggles that the swims arrived, so they
    should stay there for the FORM app too.
+
+**Goggles screens** replace the ones already there, for every kind of swim at once. A later sync with the FORM app
+may put FORM's back. The goggles draw everything themselves, so pictures, new menus or longer texts are not possible.
+FORM's own scores and coaching numbers are left out on purpose. If you use a partner brand's swim spa, its separate
+list is sent along but cannot be edited yet.
 
 **Sending a workout** is off until you turn it on in Settings.
 

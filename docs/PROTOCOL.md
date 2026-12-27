@@ -63,7 +63,7 @@ On goggles without FORM Premium the saved workouts screen then asks to upgrade. 
 3. Write *file done*. The goggles may ask for a chunk with *send chunk again*, and end with
    *file received* or *file failed*.
 
-The file is a message with 1 = type and 2 = content. LaneLog sends only two types: 5, a workout, and 15,
+The file is a message with 1 = type and 2 = content. LaneLog sends three types: 3, screens (below), 5, a workout, and 15,
 which workout is next (1: {1 workout id, 2 kind of workout, 3 expected seconds}). The vendor's app also
 sends full lists of the workouts that should stay on the goggles. LaneLog does not, because a list without
 FORM's workouts might remove them. A workout sent alone might therefore not show up.
@@ -71,6 +71,17 @@ FORM's workouts might remove them. A workout sent alone might therefore not show
 A workout holds a format version, id, title, sections (warm-up, main, cool-down) with rounds, and sets with
 repeats, 25 m or 25 yd counts, stroke, effort and rest. The exact layout LaneLog writes is in
 `src/to_goggles.rs`; it was inferred from a few recorded workouts and is certainly incomplete.
+
+## Screens
+File type 3 holds every screen list, and replaces them all. Fields: 1 pool, 2 open water, 3 open water with a GPS
+watch, 4 partner swim spas, 5 other swim spas. Each is repeated, and the vendor's app allows 5 per list.
+
+- Screen: 1 name (the vendor's app allows 10 plain letters or digits), 2 repeated part, 3 show the interval finish time
+- Part: 1 moment (1 rest, 2 turn, 3 swim), 2 seconds, 3 shown, 4 numbers, 5 heart rate always on
+- Numbers: 1 top, 2 bottom, each a packed list of number codes. Bottom ones take turns
+
+The codes LaneLog uses are in `src/screens.rs`. It wrote one owner's recorded screens back byte for byte, and
+goggles with firmware 3.12 accepted that list with one more screen added, and showed the new screen.
 
 ## The user key
 A short text belonging to the owner's account. The phone gives it to the goggles in the user

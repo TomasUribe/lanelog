@@ -142,6 +142,9 @@ pub async fn send_workout<L: Link>(link: &mut L, w: &crate::to_goggles::Encoded)
     send_file(link, proto::FormFile::UpNext, &w.up_next).await
 }
 
+/// Replaces the screens on the goggles. All kinds of swim travel together.
+pub async fn send_screens<L: Link>(link: &mut L, screens: &[u8]) -> Result<()> { send_file(link, proto::FormFile::Screens, screens).await }
+
 #[derive(Debug, Clone, Default, Serialize, PartialEq)]
 pub struct Settings { pub serial: Option<String>, pub firmware: Option<String>, pub battery: Option<u64> }
 

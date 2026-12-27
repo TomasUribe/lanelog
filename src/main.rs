@@ -80,6 +80,8 @@ enum Run {
     Pair,
     /// Test the connection without needing a swim. Only reads: settings, and a longer list that arrives in pieces
     Check,
+    /// Put your own screens on the goggles, as designed in the app. Replaces the screens already there
+    Screens,
     /// Save your goggles key from a Bluetooth recording of your phone syncing
     Key { recording: PathBuf },
     /// Save everything in one zip, for example to move to your phone
@@ -130,6 +132,7 @@ async fn main() -> Result<()> {
             std::thread::spawn(move || { let mut s = String::new(); let _ = std::io::stdin().read_line(&mut s); let _ = tx.send(s.trim().eq_ignore_ascii_case("yes")); });
             rx.await.unwrap_or(false)
         }).await?.name),
+        Run::Screens => println!("{}", web::goggles(&App::new(open()?, "desktop"), Task::Screens).await?),
         Run::Check => println!("{}", web::goggles(&App::new(open()?, "desktop"), Task::Check).await?),
         Run::Key { recording } => {
             open()?.set_key(&store::find_key(&std::fs::read(recording)?)?)?;

@@ -4,6 +4,7 @@ pub mod api;
 pub mod coach;
 pub mod fit;
 pub mod proto;
+pub mod screens;
 pub mod store;
 pub mod talk;
 pub mod to_goggles;

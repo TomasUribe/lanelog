@@ -72,7 +72,7 @@ pub enum FileType {
 
 /// Files LaneLog may put on the goggles. Subscription, entitlement and firmware files do not exist here on purpose.
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub enum FormFile { Workout = 5, UpNext = 15 }
+pub enum FormFile { Screens = 3, Workout = 5, UpNext = 15 }
 
 impl FormFile {
     pub fn wrap(self, data: &[u8]) -> Vec<u8> { Message::default().int(1, self as u64).bytes(2, data).0 }

@@ -1,5 +1,5 @@
 //! Everything the screens can ask for. The desktop app serves this over local HTTP, the phone app calls it directly.
-use crate::{analysis, coach, proto::{self, FileType, Outgoing}, store::{self, Note, Store}, talk::{self, Link, Saved}, to_goggles, workouts::{self, PlanRequest, Workout}};
+use crate::{analysis, coach, proto::{self, FileType, Outgoing}, screens::{self, Menu}, store::{self, Note, Store}, talk::{self, Link, Saved}, to_goggles, workouts::{self, PlanRequest, Workout}};
 use anyhow::{anyhow, ensure, Context, Result};
 use chrono::{DateTime, Duration, FixedOffset, Utc};
 use futures::channel::oneshot;
@@ -20,7 +20,7 @@ pub struct Job {
 
 /// Bluetooth work, done in the background by whoever runs the app.
 #[derive(Debug, Clone, PartialEq)]
-pub enum Task { Scan, Pair, Check, Sync { confirm: bool, sensor: bool }, Send(i64) }
+pub enum Task { Scan, Pair, Check, Sync { confirm: bool, sensor: bool }, Send(i64), Screens }
 
 pub enum Reply { Json(u16, Value), File { mime: &'static str, name: String, data: Vec<u8> }, Start(Task) }
 
@@ -182,6 +182,14 @@ impl App {
                 for w in &all { s.save_workout(None, w)?; }
                 ok(json!({ "added": all.len() }))
             }
+            ("GET", ["screens"]) => ok(json!({ "menu": self.store().screens()?, "standard": Menu::default(), "ideas": screens::ideas(), "metrics": screens::METRICS, "most": screens::MOST })),
+            ("PUT", ["screens"]) => {
+                let m: Menu = body(c.body)?;
+                m.encode()?;
+                self.store().set_screens(&m)?;
+                done()
+            }
+            ("POST", ["goggles", "screens"]) => { self.store().screens()?.encode()?; self.begin(Task::Screens, "Connecting") }
             ("GET", ["goggles"]) => ok(json!(&*self.job())),
             ("PUT", ["goggles", "key"]) => {
                 // either the key itself or a phone's Bluetooth recording that contains it
@@ -232,8 +240,11 @@ impl App {
     /// Carries out a task on an open connection and says how it went.
     pub async fn run<L: Link>(&self, link: &mut L, task: Task, now: i64) -> Result<String> {
         link.send(Outgoing::SyncStart).await?;
+        let sent = matches!(task, Task::Screens | Task::Send(_));
         let r = self.work(link, task, now).await;
         let _ = link.send(Outgoing::SyncComplete).await;
+        // give them a moment to put new files in place before hanging up
+        if sent && r.is_ok() { let _ = link.receive(std::time::Duration::from_secs(2)).await; }
         r
     }
 
@@ -255,6 +266,14 @@ impl App {
                 self.step(format!("Sending {}", w.name), None);
                 talk::send_workout(link, &to_goggles::encode(&w, pace, now)?).await?;
                 Ok(format!("The goggles accepted \"{}\". Look for it as the next workout", w.name))
+            }
+            Task::Screens => {
+                let menu = self.store().screens()?;
+                let version: Vec<u32> = info.firmware.iter().flat_map(|f| f.split('.')).map_while(|p| p.parse().ok()).collect();
+                ensure!(!menu.uses("clock") || version >= vec![3, 11], "showing the time of day needs goggles firmware 3.11 or newer");
+                self.step("Sending your screens".into(), None);
+                talk::send_screens(link, &menu.encode()?).await?;
+                Ok(format!("The goggles accepted your screens: {}. Start a swim to see the first one, and press the rear button for the next", menu.pool.iter().map(|s| s.name.trim()).collect::<Vec<_>>().join(", ")))
             }
             Task::Sync { confirm, sensor } => self.sync(link, confirm, sensor).await,
             Task::Scan | Task::Pair => Ok("Connected".into()),
@@ -333,6 +352,23 @@ mod tests {
         assert_eq!(call(&a, "PUT", "workouts/1", &v["saved"][0].to_string()).1["id"], 1);
         assert_eq!(call(&a, "DELETE", "workouts/1", "").0, 200);
         assert_eq!(call(&a, "POST", "workouts", "{\"name\":\"x\",\"steps\":[]}").0, 400);
+    }
+
+    #[test]
+    fn screens_are_checked_kept_and_backed_up() {
+        let a = app();
+        let mut m = call(&a, "GET", "screens", "").1["menu"].clone();
+        m["pool"][0]["name"] = "Mine".into();
+        assert_eq!(call(&a, "PUT", "screens", &m.to_string()).0, 200);
+        let mut bad = m.clone();
+        bad["pool"][0]["name"] = "far too long a name".into();
+        assert_eq!(call(&a, "PUT", "screens", &bad.to_string()).0, 400);
+        assert_eq!(call(&a, "GET", "screens", "").1["menu"], m);
+        let zip = a.store().backup().unwrap();
+        let b = app();
+        b.store().import("b.zip", &zip).unwrap();
+        assert_eq!(call(&b, "GET", "screens", "").1["menu"], m);
+        assert_eq!(call(&a, "POST", "goggles/screens", "").1, "Screens");
     }
 
     #[test]

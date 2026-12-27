@@ -1,5 +1,5 @@
 //! The swim library: the original files, and what LaneLog made of them, as plain files in one folder.
-use crate::{fit::{self, Swim}, proto, workouts::Workout};
+use crate::{fit::{self, Swim}, proto, screens::Menu, workouts::Workout};
 use anyhow::{bail, ensure, Context, Result};
 use serde::{de::DeserializeOwned, Deserialize, Serialize};
 use sha2::{Digest, Sha256};
@@ -26,7 +26,7 @@ struct Stored { sha: String, swim: Swim }
 /// Everything besides the original files, inside a backup zip.
 #[derive(Default, Serialize, Deserialize)]
 #[serde(default)]
-struct Backup { notes: HashMap<String, Note>, workouts: Vec<Workout>, settings: Settings, key: Option<String> }
+struct Backup { notes: HashMap<String, Note>, workouts: Vec<Workout>, settings: Settings, key: Option<String>, screens: Option<Menu> }
 const BACKUP: &str = "lanelog.json";
 
 #[derive(Debug, Default, Serialize)]
@@ -179,6 +179,7 @@ impl Store {
         for (id, n) in b.notes { if known.contains(&id) && !notes.contains_key(&id) { self.set_note(&id, &n)? } }
         let have: Vec<Workout> = self.workouts()?.into_iter().map(|(_, w)| w).collect();
         for w in b.workouts { if !have.contains(&w) { self.save_workout(None, &w)?; } }
+        if let (Some(m), None) = (&b.screens, self.disk.get("settings", "screens")?) { if m.encode().is_ok() { self.set_screens(m)? } }
         if self.disk.get("settings", "settings")?.is_none() { self.set_settings(&b.settings)? }
         if let (None, Some(k)) = (self.key()?, b.key) { self.set_key(&k)? }
         Ok(())
@@ -193,7 +194,7 @@ impl Store {
             z.write_all(&self.disk.get("files", &sha)?.unwrap_or_default())?;
         }
         z.start_file(BACKUP, opt)?;
-        let b = Backup { notes: self.notes()?, workouts: self.workouts()?.into_iter().map(|(_, w)| w).collect(), settings: self.settings()?, key: self.key()? };
+        let b = Backup { notes: self.notes()?, workouts: self.workouts()?.into_iter().map(|(_, w)| w).collect(), settings: self.settings()?, key: self.key()?, screens: self.read("settings", "screens")? };
         z.write_all(&serde_json::to_vec(&b)?)?;
         Ok(z.finish()?.into_inner())
     }
@@ -225,6 +226,8 @@ impl Store {
 
     pub fn settings(&self) -> Result<Settings> { Ok(self.read("settings", "settings")?.unwrap_or_default()) }
     pub fn set_settings(&self, s: &Settings) -> Result<()> { self.write("settings", "settings", s) }
+    pub fn screens(&self) -> Result<Menu> { Ok(self.read("settings", "screens")?.unwrap_or_default()) }
+    pub fn set_screens(&self, m: &Menu) -> Result<()> { self.write("settings", "screens", m) }
     pub fn key(&self) -> Result<Option<String>> { self.read("settings", "goggles_key") }
     pub fn set_key(&self, k: &str) -> Result<()> {
         ensure!((1..=64).contains(&k.len()) && k.chars().all(|c| c.is_ascii_graphic()), "that does not look like a key");
